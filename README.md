@@ -10,6 +10,7 @@ Dispatcher: takes tasks and sends them to workers.
     Dispatcher.py selects which of the above is suitable to use
 
 Workers: run functions
+    files tbd
 
 Common: common/shared functions that will be referenced by multiple objectives
     data_formatting.py defines how we will store redis data in system
@@ -17,5 +18,5 @@ Common: common/shared functions that will be referenced by multiple objectives
     redis_support.py stores and recieves the data in/from redis
 
 Tests: tests
-
+    files tbd
 

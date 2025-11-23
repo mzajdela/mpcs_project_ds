@@ -20,3 +20,4 @@ Common: common/shared functions that will be referenced by multiple objectives
 Tests: tests
     files tbd
 
+Add some super basic testing (not with pytest yet just to verify function behavior)

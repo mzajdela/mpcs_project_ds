@@ -1,6 +1,6 @@
 from common.redis_support import (
-    save_func, get_func,
-    save_task, get_task,
+    register_func, get_func,
+    register_task, get_task,
     update_status, save_task_result,
     publish_task
 )
@@ -17,14 +17,14 @@ sub.subscribe("tasks")
 
 function_id = str(uuid.uuid4())
 
-save_func(function_id, "func_data", "func_payload")
+register_func(function_id, "func_data", "func_payload")
 
 print(get_func(function_id))
 
 
 task_id = str(uuid.uuid4())
 
-save_task(task_id, function_id, "func_payload", "param_payload")
+register_task(task_id, function_id, "func_payload", "param_payload")
 
 print(get_task(task_id))
 

@@ -11,9 +11,9 @@ r = redis.Redis(host="localhost", port=6379, decode_responses=True)
 # def receive(id):
 #     return json.loads(r.get(f"task:{id}"))
 
-def save_func(function_id, name, fn_payload):
+def register_func(function_id, name, fn_payload):
     """
-    Saves functions to redis
+    Registers functions to redis
     """
     data = {"function_id":function_id, "name":name, "fn_payload":fn_payload}
     r.set(f"func:{function_id}", json.dumps(data))
@@ -24,9 +24,9 @@ def get_func(function_id):
     """
     return json.loads(r.get(f"func:{function_id}"))
 
-def save_task(task_id, function_id, fn_payload, param_payload):
+def register_task(task_id, function_id, fn_payload, param_payload):
     """
-    Saves tasks to redis
+    Registers tasks to redis
     """
     data = {"task_id":task_id, "function_id":function_id, "fn_payload":fn_payload, "param_payload":param_payload, "status":CurrStatus.QUEUED.value, "result":None, "worker":None}
     r.set(f"task:{task_id}", json.dumps(data))

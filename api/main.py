@@ -35,7 +35,7 @@ def execute_function(request: ExecuteFnReq):
     task_id = str(uuid.uuid4())
     if fn_object is None:
         raise fastapi.HTTPException(status_code=404, detail="Function not found")
-    register_task(task_id, str(request.function_id), fn_object["fn_payload"], request.fn_payload)
+    register_task(task_id, str(request.function_id), fn_object["fn_payload"], request.payload)      #changed from fn_payload to payload
 
     publish_task(task_id)
 
@@ -47,8 +47,12 @@ def get_status(task_id):
     Grabs the current status of a task from Redis
     """
     task = get_task(task_id)
+    
+    #added in check for None
+    if task is None:
+        raise fastapi.HTTPException(status_code=404, detail="Task not found")
 
-    return TaskStatusRep(task_id = task_id, status = task["status"])
+    return TaskStatusRep(task_id=task_id, status=task["status"])
 
 
 @app.get("/result/{task_id}", response_model=TaskResultRep)
@@ -57,5 +61,9 @@ def get_result(task_id):
     Grabs the current status and result of a task from Redis
     """
     task = get_task(task_id)
+    
+    #added in check for None
+    if task is None:
+        raise fastapi.HTTPException(status_code=404, detail="Task not found")
 
     return TaskResultRep(task_id = task_id, status = task["status"], result = task["result"])

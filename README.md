@@ -21,3 +21,18 @@ Tests: tests
     files tbd
 
 Add some super basic testing (not with pytest yet just to verify function behavior)
+
+
+
+
+to test dispatch code:
+(not all pass rn because of the worker stuffthat still needs to be done)
+
+run all dispatch tests:
+pytest -k dispatch -v
+
+just run pull or push:
+pytest -k pull -v
+pytest -k push -v
+
+

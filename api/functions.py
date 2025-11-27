@@ -1,5 +1,5 @@
 import redis, json
-from pydantic import BaseModel
+from pydantic import BaseModel, JsonValue
 import uuid
 
 
@@ -12,7 +12,7 @@ class RegisterFnRep(BaseModel):
 
 class ExecuteFnReq(BaseModel):
     function_id: uuid.UUID
-    fn_payload: str
+    payload: str                #changed from fn_payload to payload
 class ExecuteFnRep(BaseModel):
     task_id: uuid.UUID
 
@@ -23,4 +23,4 @@ class TaskStatusRep(BaseModel):
 class TaskResultRep(BaseModel):
     task_id: uuid.UUID
     status: str
-    result: str | None
+    result:  str | None

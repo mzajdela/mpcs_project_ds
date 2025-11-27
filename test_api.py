@@ -14,7 +14,7 @@ print(register_result.json())
 serialized_result = serialize((3, 5))
 
 
-exec_result = requests.post(f"{BASE}/execute_function", json={"function_id":register_result.json()["function_id"], "fn_payload":serialized_result})
+exec_result = requests.post(f"{BASE}/execute_function", json={"function_id":register_result.json()["function_id"], "payload":serialized_result}) #fn_payload changed to payload
 
 print(exec_result.json())
 

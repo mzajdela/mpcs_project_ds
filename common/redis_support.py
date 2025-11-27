@@ -37,7 +37,7 @@ def get_task(task_id):
     """
     return json.loads(r.get(f"task:{task_id}"))
 
-def update_status(task_id, status, worker):
+def update_status(task_id, status, worker=None):
     """
     Updates the status of the task
     """

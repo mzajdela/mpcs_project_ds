@@ -55,6 +55,7 @@ def get_status(task_id):
     return TaskStatusRep(task_id=task_id, status=task["status"])
 
 
+
 @app.get("/result/{task_id}", response_model=TaskResultRep)
 def get_result(task_id):
     """
@@ -65,5 +66,13 @@ def get_result(task_id):
     #added in check for None
     if task is None:
         raise fastapi.HTTPException(status_code=404, detail="Task not found")
+    #failed function fault tolerance logic
+    if task["status"] == CurrStatus.COMPLETE:
+        return TaskResultRep(task_id = task_id, status = task["status"], result = task["result"])
+    if task["status"] == CurrStatus.FAILED:
+        result = deserialize(task["result"])
+        result = f"{type(result).__name__}: {result}"
 
-    return TaskResultRep(task_id = task_id, status = task["status"], result = task["result"])
+    else:
+        result = None
+    return TaskResultRep(task_id = task_id, status = task["status"], result = result)

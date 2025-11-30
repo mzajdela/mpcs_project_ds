@@ -4,13 +4,6 @@ from common.data_formatting import CurrStatus
 r = redis.Redis(host="localhost", port=6379, decode_responses=True)
 
 
-#Depecrated these functions in favor of the ones below
-# def store(id, data):
-#     r.set(f"task:{id}", json.dumps(data))
-
-# def receive(id):
-#     return json.loads(r.get(f"task:{id}"))
-
 def register_func(function_id, name, fn_payload):
     """
     Registers functions to redis

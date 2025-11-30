@@ -10,6 +10,9 @@ from tests.temp_push_worker import start_temp_push_worker
 from dispatcher.local import run_local_dispatcher
 from dispatcher.pull import run_pull_dispatcher
 from dispatcher.push import run_push_dispatcher
+import os
+from tests.test_funcs import add, delayed_add, bad_func
+PROJECT_ROOT = os.path.dirname(os.path.dirname(__file__))
 """
 note to future self:
 all tests assume:
@@ -45,7 +48,7 @@ def start_pull_dispatcher():
 def start_push_dispatcher():
     # start the push dispatcher in a child process
     p = Process(target=run_push_dispatcher, args=(5556,))
-    p.daemon = True
+    p.daemon = False
     p.start()
     
     #give it time to start
@@ -53,12 +56,12 @@ def start_push_dispatcher():
     return p
 
 
-def register_test_function():
+def register_test_function(delayed=False):
     """a simple add() function for API."""
-    def add(x, y):
-        return x + y
-
-    payload = serialize(add)
+    if delayed:
+        payload = serialize(delayed_add)
+    else:
+        payload = serialize(add)
 
     data = {"name": "add",
         "fn_payload": payload}
@@ -103,6 +106,43 @@ def wait_for_task_result(task_id, timeout=5):
         
     return None
 
+def start_real_pull_worker():
+    return subprocess.Popen(
+        ["python", "-m", "worker.pull_worker", "2", "tcp://localhost:5555"],
+        cwd=PROJECT_ROOT,
+        env=os.environ.copy(),
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+
+def start_real_push_worker():
+    return subprocess.Popen(
+        [
+            "python", "-m", "worker.push_worker", "2", "tcp://localhost:5556", "tcp://localhost:5557",
+        ],
+        cwd=PROJECT_ROOT,
+        env=os.environ.copy(),
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+
+def register_test_function_raises_exception():
+
+    payload = serialize(bad_func)
+
+    data = {
+        "name": "bad_func",
+        "fn_payload": payload,
+    }
+
+    r = requests.post(
+        "http://127.0.0.1:8000/register_function",
+        json=data
+    )
+
+    assert r.status_code == 200
+    return r.json()["function_id"]
+
 
 #local dispatcher tests
 def test_local_dispatcher_basic():
@@ -144,9 +184,7 @@ def test_pull_dispatcher_basic():
     Will pull dispatcher end to end, if a pull worker is running.
     """
     disp = start_pull_dispatcher()
-
-    worker = Process(target=start_temp_pull_worker, args=(5555,))
-    worker.start()
+    worker = start_real_pull_worker()
 
     fn_id = register_test_function()
     task_id = execute_test_function(fn_id, [10, 15])
@@ -154,13 +192,16 @@ def test_pull_dispatcher_basic():
     result = wait_for_task_result(task_id, timeout=8)
     assert result == 25
 
+    worker.terminate()
+    worker.wait()
     disp.terminate()
     disp.join()
 
 
 def test_pull_dispatcher_many_tasks():
-    """Tests multiple tasks."""
+    """Test Multiple Tasks"""
     disp = start_pull_dispatcher()
+    worker = start_real_pull_worker()
 
     fn_id = register_test_function()
     task_ids = [execute_test_function(fn_id, [i, 100]) for i in range(6)]
@@ -168,23 +209,27 @@ def test_pull_dispatcher_many_tasks():
     results = [wait_for_task_result(t) for t in task_ids]
     assert results == [100 + i for i in range(6)]
 
+    worker.terminate()
+    worker.wait()
     disp.terminate()
     disp.join()
+
 
 
 #push tests
 def test_push_dispatcher_basic():
     disp = start_push_dispatcher()
 
-    worker = Process(target=start_temp_push_worker, args=(5556, 5557))
-    worker.start()
+    worker = start_real_push_worker()
+    time.sleep(1)
 
     fn_id = register_test_function()
     task_id = execute_test_function(fn_id, [7, 8])
 
     result = wait_for_task_result(task_id, timeout=8)
     assert result == 15
-
+    worker.terminate()
+    worker.wait()
     disp.terminate()
     disp.join()
 
@@ -199,15 +244,37 @@ def test_push_dispatcher_worker_failure():
     """
     disp = start_push_dispatcher()
 
-    fn_id = register_test_function()
+    fn_id = register_test_function(delayed=True)
+    
+    worker = start_real_push_worker()
+    time.sleep(0.5)
     task_id = execute_test_function(fn_id, [100, 200])
 
-    # TODO: after dispatching, kill the worker process
-    #should be editted after we add heartbeat detection in dispatcher
-
-    #wait for dispatcher to detect missing heartbeats
+    start = time.time()
+    while time.time() - start < 2:
+        status = requests.get(f"http://127.0.0.1:8000/status/{task_id}").json()
+        if status["status"] == "RUNNING":
+            break
+        time.sleep(0.1)
+    # after dispatching, kill the worker process
+  
+    worker.terminate()
+    worker.wait()
+    time.sleep(3) #wait for dispatcher to detect missing heartbeats
+    
     status = requests.get(f"http://127.0.0.1:8000/status/{task_id}").json()
     assert status["status"] in ["FAILED"], "Task should fail if worker dies."
 
+    disp.terminate()
+    disp.join()
+
+def test_failed_function_exception_propagation():
+    disp = start_local_dispatcher()
+    fn_id = register_test_function_raises_exception()
+    task_id = execute_test_function(fn_id, [])
+
+    result = wait_for_task_result(task_id)
+    assert result[0] == "FAILED"
+    assert "ZeroDivisionError" in str(result[1])
     disp.terminate()
     disp.join()

@@ -6,9 +6,9 @@ from common.encode import deserialize, serialize
 
 
 def execute_task(task):
-    """
-    Execute a single task payload.
-    """
+    '''
+    Execute a single task payload
+    '''
     try:
         fn = deserialize(task["fn_payload"])
         args = deserialize(task["args"])
@@ -27,19 +27,27 @@ def execute_task(task):
 
 
 def run_pull_worker(num_workers: int, dispatcher_url: str):
+    '''
+    Pull worker:
+    Requests tasks from dispatcher
+    Executes tasks and returns results
+    '''
     ctx = zmq.Context()
     socket = ctx.socket(zmq.REQ)
     socket.connect(dispatcher_url)
 
+    #register with dispatcher
     socket.send_json({"type": "REGISTER"})
     socket.recv_json()
 
     pool = multiprocessing.Pool(processes=num_workers)
 
     while True:
+        #request task from dispatcher
         socket.send_json({"type": "READY"})
         msg = socket.recv_json()
 
+        #check if no tasks available
         if msg.get("no_task"):
             time.sleep(0.05)
             continue
@@ -47,9 +55,11 @@ def run_pull_worker(num_workers: int, dispatcher_url: str):
         if "task_id" not in msg:
             continue
 
+        #execute task and get result
         async_result = pool.apply_async(execute_task, (msg,))
         result = async_result.get()
 
+        #send result back to dispatcher
         socket.send_json(result)
         socket.recv_json()
 

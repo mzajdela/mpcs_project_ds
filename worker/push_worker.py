@@ -1,6 +1,7 @@
 import sys
 import time
 import zmq
+import zmq.utils.jsonapi
 import multiprocessing
 import uuid
 from common.encode import deserialize, serialize
@@ -8,6 +9,9 @@ from common.encode import deserialize, serialize
 HEARTBEAT_INTERVAL = .2
 
 def execute_task(task):
+    '''
+    Execute a single task payload
+    '''
     try:
         fn = deserialize(task["fn_payload"])
         args = deserialize(task["args"])
@@ -26,6 +30,12 @@ def execute_task(task):
 
 
 def run_push_worker(num_workers: int, dispatcher_url: str):
+    '''
+    Push worker:
+    Receives tasks from dispatcher
+    Sends heartbeats to dispatcher
+    Executes tasks asynchronously
+    '''
     ctx = zmq.Context()
 
     worker_id = str(uuid.uuid4()).encode()
@@ -39,6 +49,7 @@ def run_push_worker(num_workers: int, dispatcher_url: str):
     last_heartbeat = 0
     pending = {}
 
+    #register with dispatcher
     socket.send_json({"type": "REGISTER"})
 
     poller = zmq.Poller()
@@ -47,20 +58,28 @@ def run_push_worker(num_workers: int, dispatcher_url: str):
     while True:
         now = time.time()
 
+        #send heartbeat to dispatcher
         if now - last_heartbeat > HEARTBEAT_INTERVAL:
             socket.send_json({"type": "HEARTBEAT"})
             last_heartbeat = now
 
         socks = dict(poller.poll(timeout=50))
 
+        #check for messages from dispatcher
         if socket in socks:
-            msg = socket.recv_json()
+            frames = socket.recv_multipart()
+            
+            if len(frames) >= 2:
+                message_data = frames[1] if len(frames) == 2 else frames[2]
+                msg = zmq.utils.jsonapi.loads(message_data.decode('utf-8'))
+                
+                #handle task assignments
+                if msg.get("type") == "TASK":
+                    task_id = msg["task_id"]
+                    async_result = pool.apply_async(execute_task, (msg,))
+                    pending[task_id] = async_result
 
-            if msg.get("type") == "TASK":
-                task_id = msg["task_id"]
-                async_result = pool.apply_async(execute_task, (msg,))
-                pending[task_id] = async_result
-
+        #check for completed tasks
         finished = []
         for task_id, async_result in pending.items():
             if async_result.ready():
@@ -68,6 +87,7 @@ def run_push_worker(num_workers: int, dispatcher_url: str):
                 socket.send_json(result)
                 finished.append(task_id)
 
+        #clean up completed tasks
         for task_id in finished:
             pending.pop(task_id)
 
